@@ -1,58 +1,61 @@
 # Short Responses
 
-For this short response assignment, aim to write a response with the following
-qualities (your instructor will give you feedback on these areas):
+For this short response assignment, aim to write a response with the following qualities (your instructor will give you feedback on these areas):
 
 - [ ] Addresses all parts of the prompt
 - [ ] Accurately uses relevant technical terminology
 - [ ] Is free of grammar and spelling mistakes (double check with Grammarly!)
-- [ ] Uses markdown to enhance readability (preview in VS Code with
-      Command/Control + Shift + V)
+- [ ] Uses markdown to enhance readability (preview in VS Code with Command/Control + Shift + V)
 - [ ] Is easy to comprehend
 
-Write your response in the space provided. Make sure to preview your markdown
-to check how it is rendered before submitting.
+Write your response in the space provided. Make sure to preview your markdown to check how it is rendered before submitting.
 
 ## Question 1
 
+Red Hook Ferry runs boats across New York Harbor. For safety, a ferry may not leave the pier unless at least two crew members are aboard.
+
 ```py
-def requires_paid(method):
+def requires_crew(method):
     def wrapper(self):
-        if self.status != "paid":
-            raise ValueError(f"{method.__name__} needs a paid rental.")
+        if self.crew < 2:
+            raise ValueError(f'{self.name} needs at least 2 crew to {method.__name__}.')
         return method(self)
     return wrapper
 
 
-class Rental:
-    @requires_paid
-    def collect(self):
-        self.status = "collected"
+class Ferry:
+    def __init__(self, name, crew):
+        self.name = name
+        self.crew = crew
+        self.at_sea = False
+
+    @requires_crew
+    def depart(self):
+        self.at_sea = True
+        return f'{self.name} departed'
+
+
+liberty = Ferry('Liberty', crew=3)
+print(liberty.depart())    # Liberty departed
+print(liberty.at_sea)      # True
 ```
 
-By the time anyone calls `rental.collect()`, `requires_paid` finished running
-long ago — it ran once, when the class was being defined.
+**Part 1**
 
-**First**, name the variable `wrapper` reads that does not belong to it. Say
-which function it belongs to.
+By the time `liberty.depart()` runs, `requires_crew` finished running long ago. It ran once, when Python reached `@requires_crew` while it was defining the class. Name the variable that `wrapper` uses but does not define, and the function that variable belongs to. Then explain how `wrapper` can still use that variable after `requires_crew` has returned, and trace where its value came from, starting at the line that gave it that value. Use the term **closure** in your response.
 
-**Second**, explain why `wrapper` can still read it. `requires_paid` has
-returned, so its local variables should be gone. Say what keeps that one alive.
+**Part 2**
 
-**Third**, `rental.collect()` — there is no `method` argument anywhere in that
-call, and `wrapper` never received one. Trace where the value of `method` comes
-from, starting at the line that put it there.
-
-**Fourth**, answer this. Suppose `Rental` had a second guarded method:
+The ferry company adds a second guarded method, so that a ferry with too few crew cannot dock either:
 
 ```py
-    @requires_paid
-    def refund(self):
-        self.status = "refunded"
+    @requires_crew
+    def dock(self):
+        self.at_sea = False
+        return f'{self.name} docked'
 ```
 
-Say how many wrappers now exist, and for each one, what its `method` holds. The
-answer is the reason this works at all.
+Say how many wrappers now exist, and what `method` refers to inside each one.
 
 ### Your Response
 
@@ -60,44 +63,39 @@ answer is the reason this works at all.
 
 ## Question 2
 
-A plain decorator is applied with no call:
+A ferry needs more fuel for a long run than for a short one. Red Hook Ferry replaces its guards with a **decorator factory**, so that each method can name the fuel it needs:
 
 ```py
-@requires_paid
-def collect(self): ...
+def requires_fuel(minimum):
+    def decorator(method):
+        def wrapper(self):
+            if self.fuel < minimum:
+                raise ValueError(f'{self.name} needs at least {minimum}% fuel to {method.__name__}.')
+            return method(self)
+        return wrapper
+    return decorator
+
+
+class Ferry:
+    def __init__(self, name, fuel):
+        self.name = name
+        self.fuel = fuel
+
+    @requires_fuel(20)
+    def cross_harbor(self):
+        return f'{self.name} crossed the harbor'
+
+    @requires_fuel(60)
+    def run_to_rockaway(self):
+        return f'{self.name} reached Rockaway'
+
+
+liberty = Ferry('Liberty', fuel=40)
+print(liberty.cross_harbor())      # Liberty crossed the harbor
+print(liberty.run_to_rockaway())
 ```
 
-A **decorator factory** is applied with one:
-
-```py
-@requires_status("paid")
-def check_in(self): ...
-```
-
-Flask, which you use in Mod 3, writes every route with the second form:
-`@app.route("/")`.
-
-**First**, name the **two steps** Python performs for `@requires_status("paid")`.
-For each step, say what is called and what comes back. One of them happens
-because of the parentheses and one because of the `@`.
-
-**Second**, say how many functions deep `requires_status` has to be to work as
-written, and what each level is for.
-
-**Third**, here is the mistake. Somebody writes:
-
-```py
-    @requires_status
-    def check_in(self): ...
-```
-
-No parentheses. Explain what `requires_status` receives as its `status`
-argument, what gets bound to the name `check_in`, and **when** anybody finds
-out. Name the specific call that finally fails, and say whether the error
-message would point you at this line.
-
-That last part is the reason this question exists. Both forms are legal Python
-and only one is what you meant.
+Name the **two steps** Python performs when it reaches `@requires_fuel(60)` above `run_to_rockaway`. For each step, say what is called and what comes back. Then predict what the last line does, and explain why the same ferry can cross the harbor but cannot run to Rockaway. Name the variable each wrapper compares `self.fuel` with, and the function that variable belongs to.
 
 ### Your Response
 
@@ -105,53 +103,57 @@ and only one is what you meant.
 
 ## Question 3
 
-This question asks you to **write test code**, not prose. Project requirement 9
-asks for exactly this, on your own system.
+A passenger may board a ferry only after paying for a ticket. Here are two versions of the code that boards a passenger. In Version 1, `board()` refuses an unpaid ticket by printing a message and returning `None`:
 
 ```py
-def requires_paid(method):
-    def wrapper(self):
-        if self.status != "paid":
-            raise ValueError(f"{method.__name__} needs a paid rental.")
-        return method(self)
-    return wrapper
+# Version 1
+class Ticket:
+    def __init__(self, passenger):
+        self.passenger = passenger
+        self.status = 'booked'
+
+    def pay(self):
+        self.status = 'paid'
+
+    def board(self):
+        if self.status != 'paid':
+            print(f'{self.passenger} has not paid.')
+            return None
+        self.status = 'boarded'
 
 
-class Rental:
-    def __init__(self, bike):
-        self.bike = bike
-        self.status = "reserved"
-        self.history = []
+def board_passenger(ticket, manifest):
+    ticket.board()
+    manifest.append(ticket.passenger)
+    return f'{ticket.passenger} is aboard.'
 
-    @requires_paid
-    def collect(self):
-        self.status = "collected"
-        self.history.append("collected")
+
+manifest = []
+dana = Ticket('Dana')
+print(board_passenger(dana, manifest))
+print(manifest)
 ```
 
-Write **one** test proving that calling `collect()` on a reserved rental raises
-`ValueError` **and leaves the object exactly as it was**. Use
-`pytest.raises(ValueError)`.
+In Version 2, `board()` refuses an unpaid ticket by raising a `ValueError` instead. Nothing else changes:
 
-Use `src/playground.py` in the code repo to run it, then paste it here.
+```py
+# Version 2
+    def board(self):
+        if self.status != 'paid':
+            raise ValueError(f'{self.passenger} has not paid.')
+        self.status = 'boarded'
+```
 
-A refusal that raises but half-ran is worse than no refusal, because the error
-says it was refused while the object says otherwise. So your test checks the
-status **and** the collection.
+**Part 1**
 
-Then answer two things:
+Predict what the last three lines print with Version 1. Then explain why `board_passenger()` adds Dana to the manifest even though `board()` refused her.
 
-1. **Name the broken version of `requires_paid` your test would catch** that a
-   test checking only `pytest.raises(ValueError)` would pass. Write the few
-   lines of it.
-2. The guard raises **before** calling the method. Say what would have to change
-   about `wrapper` for the status to move and the error still to be raised, and
-   what a caller would see afterwards.
+**Part 2**
 
-The second part is the point. You are being asked to say why the order of two
-lines inside the wrapper is the whole guarantee.
+Predict what happens with Version 2, and say which lines of `board_passenger()` run. Then say what you would change in `board_passenger()` so that it returns the refusal's message instead of stopping the program.
+
+**Part 3** Explain why that change belongs in `board_passenger()`, which is the "caller" of `board()`, rather than inside `board()` itself.
 
 ### Your Response
 
 [Write your response here]
-

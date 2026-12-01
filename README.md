@@ -1,6 +1,6 @@
 # Explaining Closures and Decorators
 
-Say what a wrapper remembers, and prove a refusal changed nothing.
+Say what a wrapper remembers, and what a caller misses when a refusal only prints.
 
 - [AI Use on This Assignment](#ai-use-on-this-assignment)
 - [Setup](#setup)
