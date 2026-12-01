@@ -17,16 +17,16 @@ Red Hook Ferry runs boats across New York Harbor. For safety, a ferry may not le
 ```py
 def requires_crew(method):
     def wrapper(self):
-        if self.crew < 2:
+        if self.crew_on_board < 2:
             raise ValueError(f'{self.name} needs at least 2 crew to {method.__name__}.')
         return method(self)
     return wrapper
 
 
 class Ferry:
-    def __init__(self, name, crew):
+    def __init__(self, name, crew_on_board):
         self.name = name
-        self.crew = crew
+        self.crew_on_board = crew_on_board
         self.at_sea = False
 
     @requires_crew
@@ -34,28 +34,22 @@ class Ferry:
         self.at_sea = True
         return f'{self.name} departed'
 
-
-liberty = Ferry('Liberty', crew=3)
-print(liberty.depart())    # Liberty departed
-print(liberty.at_sea)      # True
-```
-
-**Part 1**
-
-By the time `liberty.depart()` runs, `requires_crew` finished running long ago. It ran once, when Python reached `@requires_crew` while it was defining the class. Name the variable that `wrapper` uses but does not define, and the function that variable belongs to. Then explain how `wrapper` can still use that variable after `requires_crew` has returned, and trace where its value came from, starting at the line that gave it that value. Use the term **closure** in your response.
-
-**Part 2**
-
-The ferry company adds a second guarded method, so that a ferry with too few crew cannot dock either:
-
-```py
     @requires_crew
     def dock(self):
         self.at_sea = False
         return f'{self.name} docked'
+
+
+liberty = Ferry('Liberty', crew_on_board=3)
+print(liberty.depart())    # Liberty departed
+print(liberty.dock())      # Liberty docked
+
+liberty.crew_on_board = 1
+liberty.depart()
+# ValueError: Liberty needs at least 2 crew to depart.
 ```
 
-Say how many wrappers now exist, and what `method` refers to inside each one.
+`requires_crew` defines `wrapper` in only one place, yet the methods that use the wrapper `liberty.depart()` and `liberty.dock()` run different code. Explain which function(s) Python actually runs for each call, and how each one still runs the code of the right method. Use the terms **wrapper** and **closure** in your response.
 
 ### Your Response
 
@@ -103,10 +97,12 @@ Name the **two steps** Python performs when it reaches `@requires_fuel(60)` abov
 
 ## Question 3
 
-A passenger may board a ferry only after paying for a ticket. Here are two versions of the code that boards a passenger. In Version 1, `board()` refuses an unpaid ticket by printing a message and returning `None`:
+A passenger may board a ferry only after paying for a ticket. The code below has two parts: the `Ticket` class holds the rules about tickets, and `boarding_screen()` controls what is shown on the screen where passengers board. In Version 1, `board()` refuses an unpaid ticket by printing a message and returning `None`:
 
 ```py
 # Version 1
+
+# The ticket rules
 class Ticket:
     def __init__(self, passenger):
         self.passenger = passenger
@@ -122,37 +118,51 @@ class Ticket:
         self.status = 'boarded'
 
 
-def board_passenger(ticket, manifest):
+# The screen where passengers board
+def boarding_screen(ticket, manifest):
     ticket.board()
     manifest.append(ticket.passenger)
-    return f'{ticket.passenger} is aboard.'
+    print(f'Welcome aboard, {ticket.passenger}!')
 
 
 manifest = []
 dana = Ticket('Dana')
-print(board_passenger(dana, manifest))
+boarding_screen(dana, manifest)
 print(manifest)
 ```
 
-In Version 2, `board()` refuses an unpaid ticket by raising a `ValueError` instead. Nothing else changes:
+In Version 2, `board()` refuses an unpaid ticket by raising a `ValueError` instead, and `boarding_screen()` catches the error. Only these two pieces change:
 
 ```py
 # Version 2
+
     def board(self):
         if self.status != 'paid':
             raise ValueError(f'{self.passenger} has not paid.')
         self.status = 'boarded'
+
+
+def boarding_screen(ticket, manifest):
+    try:
+        ticket.board()
+    except ValueError as error:
+        print(error)
+        return
+    manifest.append(ticket.passenger)
+    print(f'Welcome aboard, {ticket.passenger}!')
 ```
 
 **Part 1**
 
-Predict what the last three lines print with Version 1. Then explain why `board_passenger()` adds Dana to the manifest even though `board()` refused her.
+Predict what Version 1 prints. Then explain why Dana is added to the manifest even though `board()` refused her.
 
 **Part 2**
 
-Predict what happens with Version 2, and say which lines of `board_passenger()` run. Then say what you would change in `board_passenger()` so that it returns the refusal's message instead of stopping the program.
+Predict what Version 2 prints, and say which lines of `boarding_screen()` run.
 
-**Part 3** Explain why that change belongs in `board_passenger()`, which is the "caller" of `board()`, rather than inside `board()` itself.
+**Part 3**
+
+Red Hook Ferry is adding a phone app that also boards passengers. The app cannot use `print()`: it shows each refusal in a pop-up window. Which version lets the app use the `Ticket` class without changing it? Explain why, and say what the app's code would have to do with a refused ticket. Use the term **caller** in your response.
 
 ### Your Response
 
